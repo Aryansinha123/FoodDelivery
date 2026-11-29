@@ -12,7 +12,7 @@
 [![Vue Router](https://img.shields.io/badge/Vue_Router-4.1.2-4FC08D?style=for-the-badge&logo=vue.js&logoColor=white)](https://router.vuejs.org/)
 [![Axios](https://img.shields.io/badge/Axios-0.27.2-5A29E4?style=for-the-badge&logo=axios&logoColor=white)](https://axios-http.com/)
 
-> **Foodie (Project-FD)** is an end-to-end full-stack web application designed for modern food ordering and restaurant operations. It features a responsive customer-facing storefront, dynamic menu filtering, interactive shopping cart, secure checkout, live multi-stage order tracking, dining table reservations, an administrative order dispatch console with dark mode, and an integrated restaurant point-of-sale (POS) subsystem.
+> **Foodie** is an end-to-end full-stack web application designed for modern food ordering and restaurant operations. It features a responsive customer-facing storefront, dynamic menu filtering, interactive shopping cart, secure checkout, live multi-stage order tracking, dining table reservations, an administrative order dispatch console with dark mode, and an integrated restaurant point-of-sale (POS) subsystem.
 
 [**Report Bug**](https://github.com/Aryansinha123/FoodDelivery/issues) · [**Request Feature**](https://github.com/Aryansinha123/FoodDelivery/issues)
 
