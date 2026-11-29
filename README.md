@@ -95,7 +95,7 @@ Beyond customer ordering, the system provides an **Admin Control Center** for li
 
 ### Database
 - **Engine:** [MySQL](https://www.mysql.com/) relational database (`db_restaurant`)
-- **Architecture:** Normalized relational schema with primary keys, composite keys for junction tables (`cart`, `billdetails`), and foreign key relationships
+- **Architecture:** Normalized relational schema with primary keys, foreign key constraints, and junction tables (`cart`, `billdetails`)
 
 ---
 
@@ -103,31 +103,32 @@ Beyond customer ordering, the system provides an **Admin Control Center** for li
 
 ```mermaid
 flowchart LR
-    subgraph ClientLayer["Frontend Client (Vue 3 SPA - Port 8080)"]
-        UI["Vue Components & Views"]
-        Store["Vuex State Store"]
-        Router["Vue Router"]
-        AxiosClient["Axios HTTP Client"]
-        UI <--> Store
-        UI <--> Router
-        Store <--> AxiosClient
-        UI <--> AxiosClient
+    subgraph ClientLayer [Frontend Client - Vue 3 SPA]
+        UI[Vue Components and Views]
+        Store[Vuex State Store]
+        Router[Vue Router]
+        AxiosClient[Axios HTTP Client]
+        UI --- Store
+        UI --- Router
+        Store --- AxiosClient
+        UI --- AxiosClient
     end
 
-    subgraph APILayer["REST API Backend (Express.js - Port 8001)"]
-        ExpressApp["Express App & Middleware"]
-        RouteHandlers["Route Controllers\n(/api/*)"]
-        ModelLayer["Data Access Models"]
+    subgraph APILayer [REST API Backend - Express.js]
+        ExpressApp[Express App and Middleware]
+        RouteHandlers[Route Controllers]
+        ModelLayer[Data Access Models]
         ExpressApp --> RouteHandlers
         RouteHandlers --> ModelLayer
     end
 
-    subgraph StorageLayer["Database (MySQL - Port 3307 / 3306)"]
-        DB[(db_restaurant)]
-        ModelLayer <--> DB
+    subgraph StorageLayer [Relational Database]
+        DB[(MySQL Database)]
+        ModelLayer --> DB
+        DB --> ModelLayer
     end
 
-    AxiosClient -- "JSON / REST API" --> ExpressApp
+    AxiosClient -->|JSON REST API| ExpressApp
 ```
 
 ---
@@ -226,20 +227,20 @@ Project-FD/
 ```mermaid
 flowchart TD
     A([User Visits Application]) --> B{Has Existing Account?}
-    B -- No --> C["Open /register"]
-    C --> D["Submit: Full Name, Email, Phone, Password, Gender, DOB"]
-    D --> E["POST /api/users/"]
-    E --> F["Insert user record into MySQL `user` table"]
-    F --> G["Account Created & Redirect to /login"]
+    B -- No --> C[Open /register]
+    C --> D[Submit: Name, Email, Phone, Password, Gender, DOB]
+    D --> E[POST /api/users/]
+    E --> F[Insert user record into database]
+    F --> G[Account Created and Redirect to /login]
 
-    B -- Yes --> H["Open /login"]
-    H --> I["Submit: Email & Password"]
-    I --> J["GET /api/users/:email"]
-    J --> K{User Exists & Password Matches?}
-    K -- No --> L["Show Authentication Error Alert"]
-    K -- Yes --> M["Commit user payload to Vuex Store"]
-    M --> N["Persist user session in localStorage"]
-    N --> O["Redirect to /menu or /home"]
+    B -- Yes --> H[Open /login]
+    H --> I[Submit: Email and Password]
+    I --> J[GET /api/users/:email]
+    J --> K{User Exists and Password Matches?}
+    K -- No --> L[Show Authentication Error Alert]
+    K -- Yes --> M[Commit user payload to Vuex Store]
+    M --> N[Persist user session in localStorage]
+    N --> O[Redirect to Menu or Home]
 ```
 
 ---
@@ -248,22 +249,22 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A([Customer visits /menu]) --> B["Vuex triggers action `getFoodsData`"]
-    B --> C["GET /api/foods"]
-    C --> D["Query `SELECT * FROM food`"]
-    D --> E["Render items with pricing, category tags & ratings"]
+    A([Customer visits /menu]) --> B[Vuex triggers action getFoodsData]
+    B --> C[GET /api/foods]
+    C --> D[Query all foods from database]
+    D --> E[Render items with pricing, category tags and ratings]
 
     E --> F{Customer Interaction}
-    F -- Filter / Search --> G["Filter by Category: taco, burrito, nachos, sides, dessert, drink"]
-    F -- Quick View --> H["Open QuickView Modal with detailed description"]
+    F -- Filter or Search --> G[Filter by Category: taco, burrito, nachos, sides, dessert, drink]
+    F -- Quick View --> H[Open QuickView Modal preview]
     F -- Add to Cart --> I{User Logged In?}
 
-    I -- No --> J["Prompt Login Notification & Redirect /login"]
-    I -- Yes --> K["GET /api/cartItem/:user_id/:food_id"]
+    I -- No --> J[Prompt Login Alert and Redirect to /login]
+    I -- Yes --> K[GET /api/cartItem/:user_id/:food_id]
     K --> L{Item in Cart?}
-    L -- Already Exists --> M["PUT /api/cartItem/ (Increment item_qty)"]
-    L -- New Item --> N["POST /api/cartItem (Insert new cart row)"]
-    M --> O["Update Vuex Cart Count Badge"]
+    L -- Already Exists --> M[PUT /api/cartItem - Increment item quantity]
+    L -- New Item --> N[POST /api/cartItem - Insert new cart row]
+    M --> O[Update Vuex Cart Count Badge]
     N --> O
 ```
 
@@ -273,19 +274,19 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A([Customer proceeds to /checkout]) --> B["Fetch Cart items for current user"]
-    B --> C["Calculate Subtotal, Delivery Fee & Discount"]
-    C --> D["User enters Delivery Address, Phone, Schedule Time & Payment Method"]
-    D --> E["Customer clicks 'Order Now'"]
+    A([Customer proceeds to /checkout]) --> B[Fetch Cart items for current user]
+    B --> C[Calculate Subtotal, Delivery Fee and Discount]
+    C --> D[Enter Delivery Address, Phone, Schedule Time and Payment Method]
+    D --> E[Customer clicks Order Now]
     
-    E --> F["GET /api/billstatus/new\n(Get highest existing bill_id)"]
-    F --> G["Compute new bill_id = latest_id + 1"]
+    E --> F[GET /api/billstatus/new - Fetch latest bill_id]
+    F --> G[Compute new bill_id = latest_id + 1]
     
-    G --> H["POST /api/billstatus\n(Record bill status: status=1, paid=false, total, address, phone)"]
-    H --> I["Iterate cart items -> POST /api/billdetails\n(Record each item_qty, food_id, bill_id)"]
+    G --> H[POST /api/billstatus - Record order status: 1 Confirmed, unpaid]
+    H --> I[POST /api/billdetails - Insert line items and quantities]
     
-    I --> J["DELETE /api/cartItem/:user_id\n(Clear user's shopping cart)"]
-    J --> K["Redirect to /thank with Order Confirmation Details"]
+    I --> J[DELETE /api/cartItem/:user_id - Clear shopping cart]
+    J --> K[Redirect to /thank with Order Confirmation Details]
 ```
 
 ---
@@ -294,39 +295,26 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    subgraph StatusTransitions["Order Status Lifecycle"]
-        S0["0: Cancelled\n(Terminated)"]
-        S1["1: Confirmed\n(Kitchen received order)"]
-        S2["2: Preparing\n(Chef preparing meal)"]
-        S3["3: Checking\n(Quality check & packing)"]
-        S4["4: Delivering\n(Driver on route)"]
-        S5["5: Delivered\n(Order completed successfully)"]
-    end
+    S1[Status 1: Confirmed - Kitchen received order] --> S2[Status 2: Preparing - Chef cooking meal]
+    S2 --> S3[Status 3: Checking - Quality check and packaging]
+    S3 --> S4[Status 4: Delivering - Driver on the way]
+    S4 --> S5[Status 5: Delivered - Order completed]
 
-    S1 --> S2 --> S3 --> S4 --> S5
-    S1 -. Cancel .-> S0
+    S1 -. Cancel .-> S0[Status 0: Cancelled]
     S2 -. Cancel .-> S0
     S3 -. Cancel .-> S0
 
-    subgraph ClientView["Customer View (/myorder)"]
-        C1["Polls /api/billstatus/user/:id"]
-        C2["5-Stage Visual Progress Bar renders state"]
-        C3["View line-item breakdown via /api/billdetails/:id"]
-    end
+    S1 --> V[Customer View in /myorder]
+    S2 --> V
+    S3 --> V
+    S4 --> V
+    S5 --> V
 
-    subgraph AdminView["Admin Dashboard (/admin/dashboard)"]
-        A1["Displays live order dispatch table"]
-        A2["Click 'Next Status' -> PUT /api/billstatus/:id"]
-        A3["Click 'Paid' -> PUT /api/billstatus/paid/:id"]
-        A4["Click 'Cancel' -> PUT /api/billstatus/cancel/:id"]
-    end
-
-    A2 ==> S2
-    A2 ==> S3
-    A2 ==> S4
-    A2 ==> S5
-    A4 ==> S0
-    StatusTransitions ==> C2
+    A[Admin Dashboard] -->|Advance Status| S2
+    A -->|Advance Status| S3
+    A -->|Advance Status| S4
+    A -->|Advance Status| S5
+    A -->|Cancel Order| S0
 ```
 
 ---
@@ -335,16 +323,16 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A([Diner opens /table]) --> B["Fill Reservation Form:\nFull Name, Phone Number, Party Size, Tables Needed, Date & Time, Special Notes"]
-    B --> C["Click 'Book A Table'"]
+    A([Diner opens /table]) --> B[Fill Reservation Form: Name, Phone, Guests, Tables, Date and Notes]
+    B --> C[Click Book A Table]
     C --> D{User Authenticated?}
-    D -- No --> E["Attach user_id = 0 or Guest"]
-    D -- Yes --> F["Attach logged-in user_id"]
-    E --> G["POST /api/booking"]
+    D -- No --> E[Attach guest user_id = 0]
+    D -- Yes --> F[Attach logged-in user_id]
+    E --> G[POST /api/booking]
     F --> G
-    G --> H["Insert record into `booktable` table"]
-    H --> I["Return success acknowledgment to client"]
-    I --> J["Display instant confirmation banner to diner"]
+    G --> H[Insert record into MySQL booktable]
+    H --> I[Return success acknowledgment]
+    I --> J[Display instant confirmation banner to diner]
 ```
 
 ---
@@ -353,26 +341,20 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A([Admin Navigates to /admin]) --> B["Enter Administrative Passcode"]
+    A([Admin navigates to /admin]) --> B[Enter Administrative Passcode]
     B --> C{Passcode Correct?}
-    C -- No --> D["Access Denied Toast"]
-    C -- Yes --> E["Set Admin Session in Vuex"]
-    E --> F["Redirect to /admin/dashboard"]
+    C -- No --> D[Access Denied Toast]
+    C -- Yes --> E[Set Admin Session in Vuex Store]
+    E --> F[Redirect to /admin/dashboard]
     
-    F --> G["Fetch all orders via GET /api/billstatus"]
-    G --> H["Render Reactive Orders Table"]
+    F --> G[Fetch all orders via GET /api/billstatus]
+    G --> H[Render Reactive Orders Table]
     
     H --> I{Admin Actions}
-    I -- Advance Status --> J["Click Action Button (e.g., 'Preparing' ➔ 'Checking')"]
-    J --> K["PUT /api/billstatus/:id (Increments bill_status by 1)"]
-    
-    I -- Confirm Payment --> L["Click 'Paid' Button"]
-    L --> M["PUT /api/billstatus/paid/:id (Sets bill_paid = 'true')"]
-    
-    I -- Cancel Order --> N["Click 'Cancel' Button"]
-    N --> O["PUT /api/billstatus/cancel/:id (Sets bill_status = 0)"]
-    
-    I -- Toggle Theme --> P["Switch Light Mode / Dark Mode"]
+    I -- Advance Status --> J[Click Action Button - PUT /api/billstatus/:id]
+    I -- Confirm Payment --> K[Click Paid Button - PUT /api/billstatus/paid/:id]
+    I -- Cancel Order --> L[Click Cancel Button - PUT /api/billstatus/cancel/:id]
+    I -- Personalize UI --> M[Switch Light Mode or Dark Mode]
 ```
 
 ---
@@ -381,74 +363,72 @@ flowchart TD
 
 ```mermaid
 erDiagram
-    user ||--o{ cart : "places items in"
-    user ||--o{ booktable : "reserves"
-    user ||--o{ billstatus : "owns orders"
-    
-    food ||--o{ cart : "is referenced by"
-    food ||--o{ billdetails : "is billed in"
-    
-    billstatus ||--|{ billdetails : "contains line items"
+    USER ||--o{ CART : "places items in"
+    USER ||--o{ BOOKTABLE : "reserves"
+    USER ||--o{ BILLSTATUS : "owns orders"
+    FOOD ||--o{ CART : "is referenced by"
+    FOOD ||--o{ BILLDETAILS : "is billed in"
+    BILLSTATUS ||--|{ BILLDETAILS : "contains line items"
 
-    user {
-        int user_id PK "AUTO_INCREMENT"
-        varchar user_name "Full name"
-        varchar user_email "Unique email address"
-        varchar user_phone "Contact number"
-        varchar user_password "Account password"
-        varchar user_birth "Date of birth"
-        varchar user_gender "Gender"
+    USER {
+        int user_id PK
+        string user_name
+        string user_email UK
+        string user_phone
+        string user_password
+        string user_birth
+        string user_gender
     }
 
-    food {
-        int food_id PK "AUTO_INCREMENT"
-        varchar food_name "Title of dish"
-        varchar food_star "Star rating (e.g. 4.5)"
-        varchar food_vote "Review count"
-        varchar food_price "Base price"
-        varchar food_discount "Discount amount"
-        varchar food_desc "Serving description"
-        varchar food_status "Label (best seller, new dishes, seasonal)"
-        varchar food_type "Dietary type (meat, vegan)"
-        varchar food_category "Category (taco, burrito, nachos, sides, dessert, drink)"
-        varchar food_src "Relative image asset path"
+    FOOD {
+        int food_id PK
+        string food_name
+        string food_star
+        string food_vote
+        string food_price
+        string food_discount
+        string food_desc
+        string food_status
+        string food_type
+        string food_category
+        string food_src
     }
 
-    cart {
-        int user_id PK, FK "References user.user_id"
-        int food_id PK, FK "References food.food_id"
-        int item_qty "Quantity in cart"
+    CART {
+        int user_id FK
+        int food_id FK
+        int item_qty
     }
 
-    booktable {
-        int book_id PK "AUTO_INCREMENT"
-        varchar book_name "Guest contact name"
-        varchar book_phone "Phone number"
-        int book_people "Number of guests"
-        int book_tables "Number of tables needed"
-        int user_id FK "Registered user ID"
-        varchar book_when "Reservation date & time"
-        text book_note "Special dietary / seating requests"
+    BOOKTABLE {
+        int book_id PK
+        string book_name
+        string book_phone
+        int book_people
+        int book_tables
+        int user_id FK
+        string book_when
+        string book_note
     }
 
-    billstatus {
-        int bill_id PK "Primary Order ID"
-        int user_id FK "Customer user ID"
-        varchar bill_phone "Recipient contact number"
-        text bill_address "Delivery address"
-        varchar bill_when "Delivery schedule time"
-        varchar bill_method "Payment method (COD / Card)"
-        int bill_discount "Applied discount amount"
-        int bill_delivery "Delivery surcharge"
-        int bill_total "Final aggregate bill total"
-        varchar bill_paid "Payment state ('true' or 'false')"
-        int bill_status "Progress: 0=Cancel, 1=Confirm, 2=Prep, 3=Check, 4=Dispatch, 5=Delivered"
+    BILLSTATUS {
+        int bill_id PK
+        int user_id FK
+        string bill_phone
+        string bill_address
+        string bill_when
+        string bill_method
+        int bill_discount
+        int bill_delivery
+        int bill_total
+        string bill_paid
+        int bill_status
     }
 
-    billdetails {
-        int bill_id PK, FK "References billstatus.bill_id"
-        int food_id PK, FK "References food.food_id"
-        int item_qty "Purchased item count"
+    BILLDETAILS {
+        int bill_id FK
+        int food_id FK
+        int item_qty
     }
 ```
 
